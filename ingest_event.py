@@ -68,6 +68,7 @@ def main() -> None:
     ap.add_argument("--patient", default="demo-resident")
     ap.add_argument("--data-dir", default="patient_data")
     ap.add_argument("--embedder", default="auto", choices=["auto", "compatible", "openai", "hash"])
+    ap.add_argument("--llm", default="auto", choices=["auto", "remote", "mock"])
     ap.add_argument("--today", default="2026-07-10")
     ap.add_argument("--occurred-at", default=None, help="事件发生时间（YYYY-MM-DD HH:MM:SS）")
     ap.add_argument("--event-type", default="followup", choices=INGEST_EVENT_TYPES)
@@ -104,7 +105,7 @@ def main() -> None:
     record_event("followup_submitted", event)
 
     # ① 层①事件摘要（LLM；不可达回退首句）
-    llm = LLMClient()
+    llm = LLMClient(mode=args.llm)
     s = summarize_events(llm, [event]).get(event["event_id"])
     if s:
         event["summary"] = s["summary"] or event["summary"]

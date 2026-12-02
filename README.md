@@ -28,7 +28,7 @@ python scripts/simulate_resident.py --mode dialogue --patient demo-resident \
   --llm mock --embedder hash --count 1 --max-turns 2
 ```
 
-运行产物位于 `simulation_data/resident_runs/`。要打开本地工作台，可以运行 `python -m streamlit run streamlit_app.py --server.address=127.0.0.1`，然后选择 `demo-resident` 和 `mock`。
+运行产物位于 `simulation_data/resident_runs/`。要打开本地工作台，可以运行 `python -m streamlit run streamlit_app.py --server.address=127.0.0.1`，然后选择 `demo-resident` 和 `mock`。工作台的问答、随访和方案草稿会使用本地 Hash 向量及模拟模型。Mock 轨迹中的模型端点字段为空。
 
 ## 实现入口
 

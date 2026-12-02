@@ -1,7 +1,9 @@
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from llm_client import LLMClient
 from trajectory import TrajectoryCollector, record_event, start_episode
@@ -33,19 +35,34 @@ class TrajectoryTests(unittest.TestCase):
             self.assertEqual(model_run["payload"]["prompt_version"], "test_v1")
 
     def test_redaction_feedback_outcome_and_export(self):
+        synthetic_phone = "13" + "0" * 9
         with tempfile.TemporaryDirectory() as tmp:
             with start_episode("sim_p002", "followup_ingestion", data_dir=tmp) as trace:
-                record_event("followup_submitted", {"phone": "13812345678"})
+                record_event("followup_submitted", {"phone": synthetic_phone})
             collector = TrajectoryCollector("sim_p002", tmp)
             collector.record_human_feedback(trace["episode_id"], reviewer_key="doctor_1",
                                             decision="revise", feedback="补充护理")
             collector.record_outcome(trace["episode_id"], outcome_type="plan_changed", value=True)
             root = Path(tmp) / "sim_p002" / "trajectory"
-            self.assertNotIn("13812345678", (root / "events.jsonl").read_text())
+            self.assertNotIn(synthetic_phone, (root / "events.jsonl").read_text())
             self.assertEqual(_rows(root / "human_feedback.jsonl")[0]["decision"], "revise")
             self.assertTrue(_rows(root / "outcomes.jsonl")[0]["value"])
             exported = load_patient_trajectory("sim_p002", tmp)
             self.assertEqual(exported[0]["episode"]["status"], "completed")
+
+    def test_mock_trace_ignores_configured_provider(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {
+            "LLM_API_URL": "https://llm.example.invalid/v1?token=synthetic-url-marker",
+            "LLM_API_KEY": "synthetic-key-marker",
+        }):
+            client = LLMClient(mode="mock")
+            with start_episode("demo-resident", "resident_chat", data_dir=tmp):
+                client.chat([{"role": "user", "content": "演示问题"}])
+            events = _rows(Path(tmp) / "demo-resident" / "trajectory" / "events.jsonl")
+        self.assertEqual(client.api_url, "")
+        self.assertEqual(client.api_key, "")
+        attempt = next(event for event in events if event["event_type"] == "model_attempt")
+        self.assertEqual(attempt["payload"]["provider"], "")
 
 
 if __name__ == "__main__":

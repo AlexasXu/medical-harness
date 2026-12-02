@@ -259,7 +259,7 @@ def main() -> None:
     engine = SearchEngine(store, profile, embedder, str(pdir),
                           knowledge_dirs=[os.environ.get("HARNESS_KNOWLEDGE_DIR", "knowledge_base")], top_k=args.top_k,
                           search_n=args.search_n)
-    medical_tools = load_medical_tools(args.patient, pdir, as_of=args.today)
+    medical_tools = None if args.llm == "mock" else load_medical_tools(args.patient, pdir, as_of=args.today)
     if medical_tools:
         print(f"[medical-api] 已注册{len(medical_tools.definitions)}个当前居民原始数据查询工具")
     retrieved: list[dict] = []

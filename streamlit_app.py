@@ -71,10 +71,11 @@ def load_state(patient: str):
     return pdir, profile, lifestyle, plans
 
 
-def generate_plan(patient: str):
+def generate_plan(patient: str, llm_mode: str):
     """通过现有方案闭环生成 draft；不自动确认，避免绕过医生审核。"""
     cmd = [sys.executable, str(ROOT / "plan_review.py"), "--patient", patient,
-           "--data-dir", str(PATIENT_DATA_DIR), "--today", date.today().isoformat(), "--generate"]
+           "--data-dir", str(PATIENT_DATA_DIR), "--today", date.today().isoformat(),
+           "--llm", llm_mode, "--embedder", "hash" if llm_mode == "mock" else "auto", "--generate"]
     return subprocess.run(cmd, text=True, capture_output=True, cwd=ROOT, timeout=240)
 
 
@@ -97,7 +98,7 @@ def render_plan_evidence(plan):
             st.write(ref.excerpt)
 
 
-def render_dashboard(patient: str):
+def render_dashboard(patient: str, llm_mode: str):
     pdir, profile, lifestyle, plans = load_state(patient)
     if not profile:
         st.error(f"未找到 {pdir / 'cga_profile.json'}，请先初始化病例")
@@ -158,7 +159,7 @@ def render_dashboard(patient: str):
     if st.button("重新生成管理计划草稿", key=f"generate-plan-{patient}"):
         with st.spinner("正在根据最新随访、画像和知识库生成草稿…"):
             try:
-                proc = generate_plan(patient)
+                proc = generate_plan(patient, llm_mode)
             except subprocess.TimeoutExpired:
                 st.error("生成超时，请检查模型接口或稍后重试")
                 proc = None
@@ -180,11 +181,13 @@ def render_chat(patient: str, llm_mode: str):
     if messages_key not in st.session_state:
         st.session_state[messages_key] = []
     messages = st.session_state[messages_key]
-    try:
-        medical_tools = load_medical_tools(patient, pdir, as_of=date.today().isoformat())
-    except (OSError, ValueError):
-        st.error("在线档案接口配置无效，请核对接口地址和当前居民身份映射。")
-        return
+    medical_tools = None
+    if llm_mode != "mock":
+        try:
+            medical_tools = load_medical_tools(patient, pdir, as_of=date.today().isoformat())
+        except (OSError, ValueError):
+            st.error("在线档案接口配置无效，请核对接口地址和当前居民身份映射。")
+            return
     if medical_tools:
         st.caption("已连接当前居民的在线档案查询工具")
     conv_key = f"conversation_id_{patient}"
@@ -200,7 +203,7 @@ def render_chat(patient: str, llm_mode: str):
                        conversation_id=st.session_state[conv_key],
                        metadata={"channel": "streamlit"}) as trace:
         record_event("user_message", {"content": query})
-        embedder = get_embedder("auto")
+        embedder = get_embedder("hash" if llm_mode == "mock" else "auto")
         store = EpisodicMemoryStore(embedder.dim, str(pdir))
         engine = SearchEngine(store, profile, embedder, str(pdir), knowledge_dirs=[str(KNOWLEDGE_DIR)])
         llm = LLMClient(mode=llm_mode, mock_on_error=True)
@@ -264,7 +267,7 @@ def render_chat(patient: str, llm_mode: str):
     st.caption(f"轨迹：{trace['episode_id']}")
 
 
-def render_followup(patient: str):
+def render_followup(patient: str, llm_mode: str):
     st.subheader("随访更新")
     with st.form("followup"):
         occurred = st.text_input("发生时间", date.today().isoformat() + " 10:00:00")
@@ -277,7 +280,9 @@ def render_followup(patient: str):
         if not payload.get("raw"): st.error("随访原文不能为空"); return
         before = load_state(patient)[1].model_dump()
         cmd = [sys.executable, str(ROOT/"ingest_event.py"), "--patient", patient,
-               "--data-dir", str(PATIENT_DATA_DIR), "--today", date.today().isoformat(), "--file", "/dev/stdin"]
+               "--data-dir", str(PATIENT_DATA_DIR), "--today", date.today().isoformat(),
+               "--llm", llm_mode, "--embedder", "hash" if llm_mode == "mock" else "auto",
+               "--file", "/dev/stdin"]
         with start_episode(patient, "followup_ingestion", data_dir=PATIENT_DATA_DIR,
                            metadata={"channel": "streamlit"}) as trace:
             record_event("followup_submitted", payload)
@@ -298,7 +303,7 @@ def render_followup(patient: str):
         if st.button("根据这次随访重新生成管理计划", key=f"generate-followup-plan-{patient}"):
             with st.spinner("正在生成随访后管理计划草稿…"):
                 try:
-                    proc = generate_plan(patient)
+                    proc = generate_plan(patient, llm_mode)
                 except subprocess.TimeoutExpired:
                     st.error("生成超时，请检查模型接口或稍后重试")
                     proc = None
@@ -531,9 +536,9 @@ def main():
         return
     patient = st.sidebar.selectbox("患者", patients)
     llm_mode = st.sidebar.selectbox("LLM 模式", ["auto", "mock"])
-    if page == "患者工作台": render_dashboard(patient)
+    if page == "患者工作台": render_dashboard(patient, llm_mode)
     elif page == "对话": render_chat(patient, llm_mode)
-    elif page == "随访更新": render_followup(patient)
+    elif page == "随访更新": render_followup(patient, llm_mode)
     else: render_risk_screening(patient)
 
 

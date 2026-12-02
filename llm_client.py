@@ -107,8 +107,8 @@ class LLMResult:
 class LLMClient:
     def __init__(self, model: str | None = None, mode: str = "auto", mock_on_error: bool = True,
                  routes_file: str | None = None):
-        self.api_url = os.environ.get("LLM_API_URL", DEFAULT_LLM["api_url"])
-        self.api_key = os.environ.get("LLM_API_KEY", DEFAULT_LLM["api_key"])
+        self.api_url = os.environ.get("LLM_API_URL", DEFAULT_LLM["api_url"]) if mode != "mock" else ""
+        self.api_key = os.environ.get("LLM_API_KEY", DEFAULT_LLM["api_key"]) if mode != "mock" else ""
         self.model = model or os.environ.get("LLM_MODEL", DEFAULT_LLM["model"])
         self.mock_on_error = mock_on_error
         self.mode = mode  # auto | remote | mock；auto 失败后降级并置为 mock
@@ -116,6 +116,7 @@ class LLMClient:
             if mode != "auto" or not mock_on_error:
                 raise ValueError("远程模型需要显式设置 LLM_API_URL 和 LLM_API_KEY")
             self.mode = "mock"
+            self.api_url = self.api_key = ""
         self.router = ModelRouter(self.model, explicit_model=model, config_path=routes_file)
 
     # ---------- 主入口 ----------
@@ -264,8 +265,7 @@ class LLMClient:
         except Exception as trace_error:
             print(f"[trajectory] model_route_decision 记录失败，不影响业务：{trace_error}")
 
-    @staticmethod
-    def _attempt_payload(decision: RouteDecision, run_id: str, attempt_no: int,
+    def _attempt_payload(self, decision: RouteDecision, run_id: str, attempt_no: int,
                          model: str, status: str, latency_ms: float, *,
                          reasoning_effort: str | None, error: Exception | None = None,
                          will_retry: bool = False, fallback_to: str | None = None) -> dict:
@@ -274,7 +274,7 @@ class LLMClient:
             "run_id": run_id,
             "route_id": decision.route_id,
             "attempt_no": attempt_no,
-            "provider": os.environ.get("LLM_API_URL", DEFAULT_LLM["api_url"]),
+            "provider": "" if status in {"mock", "mock_fallback"} else self.api_url,
             "model": model,
             "status": status,
             "reasoning_effort": reasoning_effort,
