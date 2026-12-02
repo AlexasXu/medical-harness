@@ -1,0 +1,21 @@
+{
+  "version": "ehr_example_v1",
+  "endpoints": {
+    "encounters": {"method": "POST", "path": "/encounters"},
+    "records": {"method": "POST", "path": "/records"},
+    "observations": {"method": "GET", "path": "/observations"},
+    "labs": {"method": "POST", "path": "/labs"},
+    "medications": {"method": "POST", "path": "/medications"},
+    "followups": {"method": "POST", "path": "/followups"},
+    "assessments": {"method": "POST", "path": "/assessments"}
+  },
+  "observation_codes": {
+    "blood_pressure": "example-bp",
+    "weight": "example-weight",
+    "height": "example-height",
+    "bmi": "example-bmi",
+    "temperature": "example-temperature",
+    "heart_rate": "example-heart-rate",
+    "pulse": "example-pulse"
+  }
+}

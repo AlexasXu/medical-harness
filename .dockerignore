@@ -1,0 +1,17 @@
+.venv
+.git
+__pycache__
+**/__pycache__
+*.pyc
+.env
+.env.*
+*.env
+patient_data
+simulation_data
+server_runs
+data
+knowledge_base
+dist
+config/medical_api_patients.json
+config/medical_api_endpoints.json
+config/local

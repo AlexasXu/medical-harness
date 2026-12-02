@@ -1,0 +1,6 @@
+# Python 3.9+; optional dependencies for the local MIMIC-IV forecasting demo.
+duckdb>=1.1,<1.5
+torch>=2.2,<2.9
+numpy>=1.24,<3
+pandas>=2,<3
+streamlit>=1.40,<2

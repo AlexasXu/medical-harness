@@ -1,0 +1,5 @@
+# Add after requirements.txt. These versions are the installed local baseline.
+# Linux/GPU users may install the matching torch CUDA build separately.
+-r requirements.txt
+duckdb==1.4.5
+torch==2.8.0

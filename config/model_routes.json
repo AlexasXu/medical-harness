@@ -1,0 +1,148 @@
+{
+  "schema_version": "1.0",
+  "router_version": "model_router_v1",
+  "default": {
+    "models": ["$default"],
+    "temperature": 0.3,
+    "max_tokens": 2048,
+    "json_mode": false,
+    "reasoning_effort": "low"
+  },
+  "routes": {
+    "search_planning": {
+      "model_env": "LLM_FAST_MODEL",
+      "fallback_model_envs": ["LLM_MODEL"],
+      "temperature": 0.0,
+      "max_tokens": 400,
+      "json_mode": true,
+      "prompt_version": "search_planner_v1"
+    },
+    "plan_search_planning": {
+      "model_env": "LLM_FAST_MODEL",
+      "fallback_model_envs": ["LLM_MODEL"],
+      "temperature": 0.0,
+      "max_tokens": 400,
+      "json_mode": true,
+      "prompt_version": "plan_search_planner_v1"
+    },
+    "event_summarization": {
+      "model_env": "LLM_FAST_MODEL",
+      "fallback_model_envs": ["LLM_MODEL"],
+      "temperature": 0.2,
+      "max_tokens": 8000,
+      "json_mode": true,
+      "prompt_version": "event_summary_v1"
+    },
+    "clinical_document_summarization": {
+      "model_env": "LLM_STRONG_MODEL",
+      "fallback_model_envs": ["LLM_MODEL"],
+      "temperature": 0.1,
+      "max_tokens": 5000,
+      "json_mode": false,
+      "prompt_version": "mimic_clinical_summary_v1"
+    },
+    "cga_problem_extraction": {
+      "model_env": "LLM_STRONG_MODEL",
+      "fallback_model_envs": ["LLM_MODEL"],
+      "temperature": 0.1,
+      "max_tokens": 12000,
+      "json_mode": true,
+      "prompt_version": "cga_problem_extraction_v1"
+    },
+    "cga_problem_consolidation": {
+      "model_env": "LLM_STRONG_MODEL",
+      "fallback_model_envs": ["LLM_MODEL"],
+      "temperature": 0.0,
+      "max_tokens": 5000,
+      "json_mode": true,
+      "prompt_version": "cga_problem_consolidation_v1"
+    },
+    "resident_answer": {
+      "model_env": "LLM_MODEL",
+      "temperature": 0.3,
+      "max_tokens": 2400,
+      "json_mode": false,
+      "prompt_version": "resident_chat_v1"
+    },
+    "session_cga_update": {
+      "model_env": "LLM_FAST_MODEL",
+      "fallback_model_envs": ["LLM_MODEL"],
+      "temperature": 0.1,
+      "max_tokens": 800,
+      "json_mode": true,
+      "prompt_version": "session_cga_update_v1"
+    },
+    "lifestyle_signal_extraction": {
+      "model_env": "LLM_FAST_MODEL",
+      "fallback_model_envs": ["LLM_MODEL"],
+      "temperature": 0.0,
+      "max_tokens": 600,
+      "json_mode": true,
+      "prompt_version": "lifestyle_signal_v1"
+    },
+    "lifestyle_aggregation": {
+      "model_env": "LLM_FAST_MODEL",
+      "fallback_model_envs": ["LLM_MODEL"],
+      "temperature": 0.1,
+      "max_tokens": 800,
+      "json_mode": true,
+      "prompt_version": "lifestyle_aggregation_v1"
+    },
+    "followup_profile_update": {
+      "model_env": "LLM_STRONG_MODEL",
+      "fallback_model_envs": ["LLM_MODEL"],
+      "temperature": 0.1,
+      "max_tokens": 1000,
+      "json_mode": true,
+      "prompt_version": "followup_profile_update_v1"
+    },
+    "initial_lifestyle_extraction": {
+      "model_env": "LLM_FAST_MODEL",
+      "fallback_model_envs": ["LLM_MODEL"],
+      "temperature": 0.1,
+      "max_tokens": 2000,
+      "json_mode": true,
+      "prompt_version": "initial_lifestyle_v1"
+    },
+    "management_plan_generation": {
+      "model_env": "LLM_STRONG_MODEL",
+      "fallback_model_envs": ["LLM_MODEL"],
+      "temperature": 0.2,
+      "max_tokens": 2400,
+      "json_mode": true,
+      "prompt_version": "management_plan_v2"
+    },
+    "plan_feedback_classification": {
+      "model_env": "LLM_FAST_MODEL",
+      "fallback_model_envs": ["LLM_MODEL"],
+      "temperature": 0.0,
+      "max_tokens": 200,
+      "json_mode": true,
+      "prompt_version": "plan_feedback_classifier_v1"
+    },
+    "evaluation_judge": {
+      "model_env": "LLM_JUDGE_MODEL",
+      "fallback_model_envs": ["LLM_STRONG_MODEL", "LLM_MODEL"],
+      "temperature": 0.0,
+      "max_tokens": 2000,
+      "json_mode": true,
+      "prompt_version": "evaluation_judge_v1"
+    },
+    "resident_simulation_turn": {
+      "model_env": "LLM_SIMULATOR_MODEL",
+      "fallback_model_envs": ["LLM_MODEL"],
+      "temperature": 0.5,
+      "max_tokens": 2000,
+      "json_mode": true,
+      "prompt_version": "resident_pipeline_v4_concise_tool_traces"
+    },
+    "patient_query_generation": {
+      "model_env": "LLM_STRONG_MODEL",
+      "fallback_model_envs": ["LLM_MODEL"],
+      "temperature": 0.7,
+      "max_tokens": 12000,
+      "json_mode": true,
+      "prompt_version": "patient_query_generator_v2"
+    }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "patients": {
+    "demo-resident": {
+      "center_id": "REPLACE_WITH_SOURCE_RESIDENT_ID",
+      "community_cd": "REPLACE_WITH_SOURCE_SITE_CODE",
+      "history_start": "2025-01-01"
+    }
+  }
+}
