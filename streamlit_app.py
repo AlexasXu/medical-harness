@@ -519,8 +519,8 @@ def render_mimic_evaluation():
 
 
 def main():
-    st.set_page_config(page_title="慢病管理 Harness", layout="wide")
-    st.title("老年慢病管理 Harness")
+    st.set_page_config(page_title="医养harness", layout="wide")
+    st.title("医养harness")
     page = st.sidebar.radio("功能", ["患者工作台", "对话", "随访更新", "风险筛查", "MIMIC评测", "MIMIC指标预测"])
     if page == "MIMIC指标预测":
         from forecasting.ui import render_forecast_demo

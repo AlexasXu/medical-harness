@@ -222,7 +222,7 @@ def run_writeback(profile: PatientCGAProfile, cga_store: CGAProfileStore,
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="慢病管理 harness 交互主循环")
+    ap = argparse.ArgumentParser(description="医养harness 交互演示")
     ap.add_argument("--patient", default="demo-resident")
     ap.add_argument("--data-dir", default="patient_data")
     ap.add_argument("--embedder", default="auto", choices=["auto", "compatible", "openai", "hash"])
@@ -266,7 +266,7 @@ def main() -> None:
     round_plans: list[list[dict]] = []   # 本轮搜索计划（单次决策：模型要么列计划、要么直接回答）
     user_results, knowledge_results = [], []
     print("—" * 60)
-    print("慢病管理 Harness（demo）｜输入问题开始，/end 结束，/debug 看检索明细")
+    print("医养harness（Demo）｜输入问题开始，/end 结束，/debug 看检索明细")
     print("—" * 60)
     episode_cm = start_episode(args.patient, "resident_chat", data_dir=args.data_dir,
                                metadata={"channel": "cli"})
