@@ -30,11 +30,29 @@ python scripts/simulate_resident.py --mode dialogue --patient demo-resident \
 
 运行产物位于 `simulation_data/resident_runs/`。要打开本地工作台，可以运行 `python -m streamlit run streamlit_app.py --server.address=127.0.0.1`，然后选择 `demo-resident` 和 `mock`。工作台的问答、随访和方案草稿会使用本地 Hash 向量及模拟模型。Mock 轨迹中的模型端点字段为空。
 
+## 导入长期档案
+
+有多年的体征、化验、用药或随访记录时，可以先离线校验，再建立每位居民的时间线和本地索引。下面用合成档案查询 2019 年的血压记录。导入和检索都无需配置模型服务。
+
+```bash
+python scripts/import_longitudinal.py examples/longitudinal.csv --dry-run
+python scripts/import_longitudinal.py examples/longitudinal.csv --data-dir data/longitudinal
+python scripts/search_history.py 血压 --patient sample-resident-a \
+  --data-dir data/longitudinal --start-date 2019-01-01 --end-date 2019-12-31
+```
+
+- CSV 使用 UTF-8，每行一条事件。必需列为 `patient_id`、`occurred_at`、`event_type`、`raw`，可选列为 `event_id`、`summary`、`category`。日期支持 `YYYY-MM-DD` 和 ISO 日期时间，事件类型可用 `vital`、`lab`、`medication`、`followup` 等。 [合成 CSV](examples/longitudinal.csv)
+- 同一入口也接收 FHIR R4 Bundle、NDJSON 文件或 Bulk 目录，以及单患者 `harness-ehr-v1` JSON。预检汇报各居民的年份分布和时间跨度，FHIR 输入还会汇报跳过的资源。另有 `scripts/import_fhir_bulk.py` 可导出标准病例 JSON，供 `scripts/run_server_batch.py --raw-dir` 批处理。
+- 导入时指定一个新目录。事件按时间排序并按居民分开保存。搜索按原始记录日期筛选，包含区间端点，再在区间内按相关性取结果。结果的 `source` 指向居民目录下的 `raw_events/` 文件，可以回看 CSV 或标准病例的原文、CSV 行号或 FHIR 资源标识。Hash 索引基于事件摘要与原文片段。
+
+离线导入创建基础档案和事件索引。需要生成 CGA 评估画像时，可单独运行 `build_initial_cga.py` 并配置模型。
+
 ## 实现入口
 
 | 能力 | 入口 |
 | --- | --- |
 | FHIR R4 Bundle 和 Bulk NDJSON 适配 | `adapters/fhir_r4.py`、`scripts/import_fhir_bulk.py` |
+| 跨年档案离线导入和按日期检索 | `scripts/import_longitudinal.py`、`scripts/search_history.py` |
 | CGA、生活画像和情景记忆 | `build_initial_cga.py`、`ingest_event.py`、`memory_store.py` |
 | 证据检索、模型路由与追踪 | `search_tool.py`、`search_agent.py`、`model_router.py`、`trajectory/` |
 | 筛查规则与方案版本审核 | `screening_tools.py`、`plan_review.py` |

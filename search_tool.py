@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 from typing import Optional
 
@@ -53,12 +54,34 @@ SEARCH_TOOL_DEFINITION = {
                     "enum": ["user", "knowledge"],
                     "description": "user搜索居民记录，knowledge搜索医学知识。",
                 },
+                "start_date": {
+                    "type": "string",
+                    "description": "仅用于 user。起始日期 YYYY-MM-DD，包含当日。",
+                },
+                "end_date": {
+                    "type": "string",
+                    "description": "仅用于 user。结束日期 YYYY-MM-DD，包含当日。",
+                },
             },
             "required": ["keywords", "domain"],
             "additionalProperties": False,
         },
     },
 }
+
+
+def validate_search_dates(domain: str, start_date: str | None, end_date: str | None) -> None:
+    if (start_date is not None or end_date is not None) and domain != "user":
+        raise ValueError("只有居民记录查询支持日期区间")
+    for label, value in (("start_date", start_date), ("end_date", end_date)):
+        if value is not None:
+            try:
+                if not isinstance(value, str) or date.fromisoformat(value).isoformat() != value:
+                    raise ValueError
+            except ValueError:
+                raise ValueError(f"{label}必须是有效的YYYY-MM-DD日期") from None
+    if start_date and end_date and start_date > end_date:
+        raise ValueError("start_date不能晚于end_date")
 
 
 def validate_search_arguments(arguments: str | dict) -> dict:
@@ -87,7 +110,9 @@ def validate_search_arguments(arguments: str | dict) -> dict:
             keywords.append(keyword)
     if not keywords:
         raise ValueError("keywords不能为空")
-    return {"keywords": keywords, "domain": domain}
+    dates = {key: data[key] for key in ("start_date", "end_date") if data.get(key) is not None}
+    validate_search_dates(domain, dates.get("start_date"), dates.get("end_date"))
+    return {"keywords": keywords, "domain": domain, **dates}
 
 
 @dataclass
@@ -223,18 +248,20 @@ class SearchEngine:
               f"{'faiss 索引' if self.guideline_store else f'{len(self.md_docs)} 篇 md 兜底'}")
 
     # ---------- 主入口 ----------
-    def search(self, keywords: list[str], domain: str) -> list[SearchResult]:
+    def search(self, keywords: list[str], domain: str, *, start_date: str | None = None,
+               end_date: str | None = None) -> list[SearchResult]:
         if domain not in SEARCH_DOMAINS:
             raise ValueError(f"search_domain 必须是 {SEARCH_DOMAINS} 之一，收到：{domain!r}")
+        validate_search_dates(domain, start_date, end_date)
         kws = [k.strip() for k in (keywords or []) if k and k.strip()]
         if not kws:
             return []
         if domain == "user":
-            return self._search_user(kws)
+            return self._search_user(kws, start_date, end_date)
         return self._search_knowledge(kws)
 
     # ---------- 用户信息搜索：episodic 向量检索 + CGA 画像问题匹配 ----------
-    def _search_user(self, kws: list[str]) -> list[SearchResult]:
+    def _search_user(self, kws: list[str], start_date: str | None, end_date: str | None) -> list[SearchResult]:
         out: list[SearchResult] = []
         query = " ".join(kws)
         # ① episodic：faiss 向量检索（动态 keywords，不依赖静态链接）
@@ -243,6 +270,7 @@ class SearchEngine:
         #    向量召回历史 plan 条目是冗余且带噪音（多条 confirmed 相似条目），统一排除
         vec = self.embedder.embed([query])[0]
         for sim, m in self.store.retrieve(vec, top_k=self.top_k, search_n=self.search_n,
+                                          since=start_date, until=end_date,
                                           exclude_types=["chat", "plan_review_feedback", "plan"],
                                           with_scores=True):
             if sim <= 0:  # 余弦≤0 = 与查询无关（正交/反向），不进 prompt
@@ -253,6 +281,8 @@ class SearchEngine:
                 content=self._content_with_raw(m), source=m["source_ref"],
                 confidence=m["confidence"], score=round(float(sim), 3),
                 occurred_at=m["occurred_at"]))
+        if start_date or end_date:
+            return out
         # ② CGA 画像：按关键词打分配对（不依赖预抽取的问题关键词链路）
         scored = []
         for p in self.profile.latest_problems():

@@ -16,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from embedder import get_embedder  # noqa: E402
 from memory_store import CGAProfileStore, EpisodicMemoryStore  # noqa: E402
 from schemas import (  # noqa: E402
-    CGADomainSnapshot, EpisodicMemoryEntry, HealthProblem, PatientCGAProfile,
+    CGADomainSnapshot, EpisodicMemoryEntry, HealthProblem, PatientCGAProfile, RECORD_EVENT_TYPES,
 )
 
 
@@ -477,8 +477,7 @@ def seed_episodic(store: EpisodicMemoryStore, embedder, events: list[dict],
             source_ref=f"raw_events/event_{e['seq']:04d}.json",
             confidence=e["confidence"], derived_from_llm=False).model_dump())
     vecs = embedder.embed([en["embedding_text"] for en in entries])
-    for i, en in enumerate(entries):
-        store.add(en, vecs[i].tolist())
+    store.add_many(entries, vecs)
 
 
 def write_raw_events(events: list[dict], raw_dir: Path) -> None:
@@ -490,6 +489,9 @@ def write_raw_events(events: list[dict], raw_dir: Path) -> None:
                "confidence": e["confidence"]}
         if e.get("key_points"):
             doc["key_points"] = e["key_points"]  # 层①事件摘要的要点（LLM 生成时才有）
+        for field in ("source_row", "source_resource"):
+            if field in e:
+                doc[field] = e[field]
         (raw_dir / f"event_{e['seq']:04d}.json").write_text(
             json.dumps(doc, ensure_ascii=False, indent=2))
 
@@ -513,16 +515,12 @@ def load_case_input(input_path: str | Path) -> tuple[dict, str, dict, list[dict]
             "age": patient.get("age"), "deceased": bool(patient.get("deceased")),
             "death_date": str(patient.get("deceased_at") or "")[:10],
         }
-        allowed_types = {
-            "assessment", "followup", "hospitalization", "vital", "medication",
-            "consultation", "lab",
-        }
         events = []
         for index, item in enumerate(document.get("events") or [], 1):
             if not isinstance(item, dict):
                 continue
             event_type = str(item.get("event_type") or "assessment")
-            if event_type not in allowed_types:
+            if event_type not in RECORD_EVENT_TYPES:
                 raise ValueError(f"canonical event_type不支持：{event_type}")
             event_id = str(item.get("event_id") or f"ehr-event-{index:04d}")
             occurred_at = str(item.get("occurred_at") or "")
@@ -537,6 +535,7 @@ def load_case_input(input_path: str | Path) -> tuple[dict, str, dict, list[dict]
                 "prompt_detail_limit": max(
                     220, min(int(item.get("prompt_detail_limit", 220)), 50000)),
                 "confidence": max(0.0, min(1.0, float(item.get("confidence", 0.8)))),
+                **{field: item[field] for field in ("source_row", "source_resource") if field in item},
             })
         events.sort(key=lambda event: (event["occurred_at"], event["event_id"]))
         for index, event in enumerate(events, 1):

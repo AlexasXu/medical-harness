@@ -69,12 +69,20 @@ class EpisodicMemoryStore:
     # ---------- 写入 ----------
     def add(self, entry: dict, embedding: list[float]) -> None:
         """metadata 追加进 jsonl、向量插入 faiss 索引，并重新落盘 index + id_map。"""
+        self.add_many([entry], [embedding])
+
+    def add_many(self, entries: list[dict], embeddings) -> None:
+        """一次持久化整批索引，避免历史回填时逐条重写索引。"""
+        if not entries:
+            return
         if not self.dim_ok:
             # 索引是别的 embedder 维度建的：写进去会覆盖正式索引，拒绝（demo 语义：只读）
             print("[memory] 警告：索引维度与当前 embedder 不匹配（embedder 更换过），"
                   "拒绝写入，防止污染既有索引")
             return
-        vec = np.asarray([embedding], dtype="float32")
+        vec = np.array(embeddings, dtype="float32")
+        if vec.shape != (len(entries), self.dim):
+            raise ValueError("记忆条目数量或向量维度不匹配")
         vec /= np.maximum(np.linalg.norm(vec, axis=1, keepdims=True), 1e-12)  # 归一化，配 IndexFlatIP=余弦
         if self.use_faiss:
             self.index.add(vec)
@@ -83,22 +91,24 @@ class EpisodicMemoryStore:
             self._vecs = np.vstack([self._vecs, vec]) if len(self._vecs) else vec
             np.save(self.vec_path, self._vecs)
 
-        self.id_map.append(entry["entry_id"])
-        self.metas.append(entry)
+        self.id_map.extend(entry["entry_id"] for entry in entries)
+        self.metas.extend(entries)
         self.idmap_path.write_text(json.dumps(self.id_map, ensure_ascii=False))
-        with open(self.meta_path, "a") as f:
-            f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+        with self.meta_path.open("a", encoding="utf-8") as f:
+            for entry in entries:
+                f.write(json.dumps(entry, ensure_ascii=False) + "\n")
 
     # ---------- 检索：先 faiss 搜宽候选，再做结构化过滤 + 精确重排 ----------
     def retrieve(self, query_embedding, problem_id: Optional[str] = None,
                  since: Optional[str] = None, top_k: int = 5, search_n: int = 50,
                  exclude_types: Optional[list[str]] = None,
-                 with_scores: bool = False):
+                 with_scores: bool = False, *, until: Optional[str] = None):
         if len(self.id_map) == 0:
             return []
         q = np.asarray([query_embedding], dtype="float32")
         q /= max(float(np.linalg.norm(q)), 1e-12)
-        n = min(search_n, len(self.id_map))
+        # 先按时间排除候选，再取 top_k，避免近年的相似记录挤掉指定年份的证据。
+        n = len(self.id_map) if since or until else min(search_n, len(self.id_map))
 
         if self.use_faiss:
             sims, idxs = self.index.search(q, n)
@@ -114,7 +124,10 @@ class EpisodicMemoryStore:
             meta = self.metas[idx]
             if problem_id and problem_id not in meta.get("linked_problem_ids", []):
                 continue
-            if since and meta["occurred_at"] < since:
+            occurred_at = meta.get("occurred_at", "")
+            if since and occurred_at < since:
+                continue
+            if until and (not occurred_at or occurred_at[:10] > until):
                 continue
             if exclude_types and meta.get("event_type") in exclude_types:
                 continue

@@ -1,0 +1,5 @@
+patient_id,occurred_at,event_type,raw,event_id,category
+sample-resident-a,2025-04-12,vital,合成记录，最新一次家庭血压测量,measurement-new,体征
+sample-resident-a,2019-06-12,vital,合成记录，首次登记的家庭血压测量,measurement-first,体征
+sample-resident-a,2022-03-18T09:30:00+08:00,followup,合成记录，本次随访核对了血压记录的保存方式,followup-2022,随访
+sample-resident-b,2020-10-25,vital,合成记录，另一位演示居民的体征,measurement-other,体征

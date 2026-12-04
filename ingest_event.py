@@ -35,15 +35,14 @@ from embedder import get_embedder  # noqa: E402
 from lifestyle_profile_update import apply_followup  # noqa: E402
 from llm_client import LLMClient, summarize_events  # noqa: E402
 from memory_store import CGAProfileStore, EpisodicMemoryStore, LifestyleProfileStore  # noqa: E402
-from schemas import EpisodicMemoryEntry, LifestyleProfile  # noqa: E402
+from schemas import EpisodicMemoryEntry, LifestyleProfile, RECORD_EVENT_TYPES  # noqa: E402
 from trajectory import record_event, start_episode  # noqa: E402
 
 # event_type 单一事实源：从 schema Literal 派生（不再双份维护）
 EVENT_TYPES = get_args(EpisodicMemoryEntry.model_fields["event_type"].annotation)
 # ingest 面向真实世界事件；chat/plan 是会话内部类型、lifestyle_signal 由 harness 写入、
 # plan_review_feedback 由 plan_review.py 写入，CLI 不暴露
-INGEST_EVENT_TYPES = [t for t in EVENT_TYPES
-                      if t not in {"chat", "plan", "lifestyle_signal", "plan_review_feedback"}]
+INGEST_EVENT_TYPES = RECORD_EVENT_TYPES
 
 
 def load_input(args) -> dict:

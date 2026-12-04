@@ -33,6 +33,20 @@ class ServerBatchTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 select_sources(root)
 
+    def test_fhir_manifest_uses_case_ids(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            case = root / "001_sample-a.json"
+            report = root / "import_report.json"
+            report.write_text(json.dumps({"manifest": [{"patient_id": "sample-a", "file": case.name}]}))
+            (root / "stale_export.json").write_text("{}")
+            case.write_text(json.dumps({"schema_version": "harness-ehr-v1", "patient": {"id": "sample-a"}}))
+            self.assertEqual(select_sources(root), ([("sample-a", case.resolve())], []))
+
+            case.write_text(json.dumps({"schema_version": "harness-ehr-v1", "patient": {"id": "sample-b"}}))
+            with self.assertRaisesRegex(ValueError, "身份"):
+                select_sources(root)
+
     def test_worker_preserves_reasoning_and_limits_each_process(self):
         with patch.dict(os.environ, {"HTTPS_PROXY": "http://example.invalid",
                                     "LLM_REASONING_EFFORT": "low"}, clear=True):

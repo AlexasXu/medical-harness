@@ -17,6 +17,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+
+from adapters.fhir_r4 import SCHEMA_VERSION
+
 STAGES = ("cga", "risk", "plan", "queries")
 
 
@@ -35,7 +38,7 @@ def file_digest(path):
 
 
 def select_sources(raw_dir, annotations=None):
-    """Names are resident IDs; an optional annotation CSV restricts the selection."""
+    """Use stable patient IDs from a FHIR export or stems for legacy JSON files."""
     wanted = None
     if annotations:
         with annotations.open(encoding="utf-8-sig", newline="") as handle:
@@ -45,9 +48,15 @@ def select_sources(raw_dir, annotations=None):
                 raise ValueError("标注CSV需要center_id或patient_id列")
             wanted = {str(row[column]).strip() for row in reader if row[column].strip()}
     by_id = {}
-    for path in sorted(raw_dir.rglob("*.json")):
-        uid = path.stem
+    report_path = raw_dir / "import_report.json"
+    use_manifest = report_path.is_file()
+    sources = _fhir_manifest_sources(raw_dir, report_path) if use_manifest else (
+        (path.stem, path) for path in sorted(raw_dir.rglob("*.json"))
+    )
+    for uid, path in sources:
         if wanted is not None and uid not in wanted:
+            if use_manifest:
+                continue
             # Compatible with the original export's numeric_prefix_residentid names.
             candidate = uid.split("_", 1)[-1]
             if candidate not in wanted:
@@ -60,6 +69,27 @@ def select_sources(raw_dir, annotations=None):
     if duplicates:
         raise ValueError("发现重复患者ID，请先消歧：" + json.dumps(duplicates, ensure_ascii=False))
     return [(uid, paths[0]) for uid, paths in sorted(by_id.items())], sorted((wanted or set()) - set(by_id))
+
+
+def _fhir_manifest_sources(raw_dir: Path, report_path: Path):
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    if not isinstance(report, dict) or not isinstance(report.get("manifest"), list):
+        raise ValueError("FHIR import_report.json 缺少 manifest 列表")
+    for entry in report["manifest"]:
+        if not isinstance(entry, dict):
+            raise ValueError("FHIR manifest 条目必须是对象")
+        uid, name = entry.get("patient_id"), entry.get("file")
+        if not isinstance(uid, str) or not isinstance(name, str):
+            raise ValueError("FHIR manifest 条目需要 patient_id 和 file")
+        path = raw_dir / name
+        if Path(name).name != name or path.suffix != ".json" or path.is_symlink():
+            raise ValueError("FHIR manifest 只能引用同目录中的病例 JSON 文件")
+        case = json.loads(path.read_text(encoding="utf-8"))
+        patient = case.get("patient") if isinstance(case, dict) else None
+        if (not isinstance(patient, dict) or patient.get("id") != uid
+                or case.get("schema_version") != SCHEMA_VERSION):
+            raise ValueError(f"FHIR manifest 中的病例身份或版本不一致：{path.name}")
+        yield uid, path
 
 
 def worker_env(embedder):
@@ -207,7 +237,10 @@ def main():
     if args.raw_dir == args.data_dir or args.raw_dir in args.data_dir.parents or args.raw_dir in args.run_dir.parents:
         parser.error("输出目录必须位于raw-dir之外，防止生成文件被再次选中")
     args.stages = [stage for stage in STAGES if stage in args.stages]
-    selected, missing = select_sources(args.raw_dir, args.annotations)
+    try:
+        selected, missing = select_sources(args.raw_dir, args.annotations)
+    except (OSError, ValueError) as exc:
+        parser.error(str(exc))
     selected = selected[:args.limit] if args.limit else selected
     if not selected:
         parser.error("未选中输入JSON")

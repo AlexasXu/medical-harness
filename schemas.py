@@ -8,7 +8,7 @@ demo 产出的数据格式可直接喂回 ai_label 的标注/训练流程。
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any, Literal, Optional
+from typing import Any, Literal, Optional, get_args
 
 from pydantic import BaseModel, Field
 
@@ -169,6 +169,12 @@ class EpisodicMemoryEntry(BaseModel):
     derived_from_llm: bool = False
     lifestyle_domain: Optional[str] = Field(default=None,
                                             description="仅 lifestyle_signal 事件：生活画像领域（diet/activity/sleep/...）")
+
+
+RECORD_EVENT_TYPES = tuple(
+    kind for kind in get_args(EpisodicMemoryEntry.model_fields["event_type"].annotation)
+    if kind not in {"chat", "plan", "lifestyle_signal", "plan_review_feedback"}
+)
 
 
 class GuidelineChunk(BaseModel):
